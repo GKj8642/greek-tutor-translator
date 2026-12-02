@@ -20,7 +20,7 @@
 
   <main>
     <section class="input-box">
-      <textarea id="input" rows="3" placeholder="הקלד / הדבק טקסט… (Enter = תרגם, Shift+Enter = שורה חדשה)" dir="auto"></textarea>
+      <textarea id="input" rows="3" placeholder="הקלד / הדבק טקסט… או גרור/הדבק תמונה (Enter = תרגם)" dir="auto"></textarea>
       <div class="row">
         <select id="mode" title="כיוון תרגום">
           <option value="auto">זיהוי אוטומטי</option>
@@ -31,6 +31,7 @@
           <option value="he>en">עברית → אנגלית</option>
           <option value="en>he">אנגלית → עברית</option>
         </select>
+        <button id="btnCam" title="צלם / בחר תמונה">📷</button>
         <button id="btnPaste" title="הדבק מהלוח ותרגם">📋 הדבק ותרגם</button>
         <button id="btnGo" class="primary">תרגם</button>
       </div>
@@ -45,6 +46,8 @@
       </div>
     </section>
   </main>
+
+  <input id="fileInput" type="file" accept="image/*" hidden>
 
   <dialog id="dlgSettings">
     <form method="dialog">

@@ -41,6 +41,7 @@ Rules:
 - Gender: Hebrew and Greek both mark gender. Preserve the gender of the source. When the source is English or otherwise ambiguous, choose from context; if context does not decide, use the speaker's gender (${g}) for first person and masculine for others, and mention the alternative form in NOTE.
 - Translate meaning in context, idiomatically, not word by word. If the text is an idiom, give the equivalent idiom and note the literal meaning in NOTE.
 - Use NOTE only when it adds something useful. Never add explanations outside NOTE.
+- IMAGES: when the request contains an image, first give the text you read in the image under its own language tag (EL/EN/HE; for Greek also TR), then the translations as usual. Keep each tagged item on ONE line; join separate lines of the image with " / ". If the image has a lot of text, translate the main/legible text in reading order. If there is no readable text, write one NOTE line in Hebrew describing what is shown and give its Greek name under EL/TR.
 
 FOLLOW-UP MESSAGES (any later user message): the learner asks about the translation above. Answer in Hebrew, briefly (at most 4 short lines), no headings, no filler. When you give new or corrected Greek, put it on its own line as "EL: ..." followed by "TR: ...", so it can be played aloud.`;
 }
@@ -152,6 +153,46 @@ function button(label, title, onClick) {
 }
 const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+// ---------- images ----------
+// Downscale before sending: faster upload, fewer tokens. Long side max 1568px, JPEG.
+async function imageToBase64(file) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1568 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close?.();
+  const url = c.toDataURL("image/jpeg", 0.85);
+  return { url, data: url.split(",")[1] };
+}
+
+async function translateImage(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  conversation = [];
+  els.input.value = "";
+  els.output.innerHTML = "";
+  els.chatBox.classList.add("hidden");
+  let img;
+  try { img = await imageToBase64(file); }
+  catch (e) { els.output.innerHTML = `<div class="err">לא ניתן לקרוא את התמונה.</div>`; return; }
+  const thumb = document.createElement("img");
+  thumb.className = "thumb"; thumb.src = img.url; thumb.alt = "";
+  const box = document.createElement("div");
+  els.output.append(thumb, box);
+  const dir = els.mode.value === "auto" ? "" : ` [direction: ${els.mode.value.replace(">", " -> ")}]`;
+  const out = await run([
+    { type: "image", source: { type: "base64", media_type: "image/jpeg", data: img.data } },
+    { type: "text", text: `TRANSLATE${dir}: the text in this image` },
+  ], box, "low");
+  if (!out) return;
+  els.chatBox.classList.remove("hidden");
+  addHistory("📷 " + (out.match(/^(?:EL|EN|HE)\s*:\s*(.+)$/m)?.[1] || "תמונה"), out);
+  if (settings.autoSpeak) {
+    const el = out.match(/^EL\s*:\s*(.+)$/m);
+    if (el) speak(el[1]);
+  }
+}
+
 // ---------- actions ----------
 async function translate(text) {
   text = (text || "").trim();
@@ -197,6 +238,35 @@ els.followup.addEventListener("keydown", (e) => {
 els.paste.addEventListener("click", async () => {
   try { translate(await navigator.clipboard.readText()); }
   catch { els.input.focus(); alert("אין הרשאת קריאה מהלוח — הדבק ידנית (Ctrl+V)."); }
+});
+// Camera / file picker
+$("btnCam").addEventListener("click", () => $("fileInput").click());
+$("fileInput").addEventListener("change", (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = "";
+  if (f) translateImage(f);
+});
+// Paste: image anywhere -> translate image; text outside the input box -> translate text.
+document.addEventListener("paste", (e) => {
+  const dt = e.clipboardData;
+  if (!dt) return;
+  const imgItem = [...dt.items].find((i) => i.kind === "file" && i.type.startsWith("image/"));
+  if (imgItem) { e.preventDefault(); translateImage(imgItem.getAsFile()); return; }
+  const t = e.target;
+  if (t === els.input || t === els.followup || t.closest?.("dialog")) return;
+  const text = dt.getData("text");
+  if (text) { e.preventDefault(); translate(text); }
+});
+// Drag & drop: image file or text
+document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drag"); });
+document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("drag"); });
+document.addEventListener("drop", (e) => {
+  e.preventDefault();
+  document.body.classList.remove("drag");
+  const f = [...(e.dataTransfer?.files || [])].find((x) => x.type.startsWith("image/"));
+  if (f) return translateImage(f);
+  const text = e.dataTransfer?.getData("text");
+  if (text) translate(text);
 });
 // Esc: clear and focus input (also used by the Windows hotkey script).
 document.addEventListener("keydown", (e) => {
@@ -304,9 +374,17 @@ $("btnClearHistory").addEventListener("click", () => {
   if (confirm("למחוק את כל ההיסטוריה?")) { LS.set("history", []); $("historyList").innerHTML = ""; }
 });
 
-// ---------- incoming text: hotkey (?q=) or Android share (?text= / ?title=) ----------
-(function handleIncoming() {
+// ---------- incoming: hotkey (?q=), Android share text (?text=) or image (?sharedImage) ----------
+(async function handleIncoming() {
   const p = new URLSearchParams(location.search);
+  if (p.has("sharedImage")) {
+    history.replaceState(null, "", location.pathname);
+    const cache = await caches.open("gt-share");
+    const res = await cache.match("shared-image");
+    if (res) { await cache.delete("shared-image"); translateImage(new File([await res.blob()], "shared", { type: res.headers.get("content-type") || "image/jpeg" })); }
+    if (!settings.apiKey) openSettings();
+    return;
+  }
   const incoming = p.get("q") || p.get("text") || p.get("title") || "";
   if (incoming) {
     history.replaceState(null, "", location.pathname);
