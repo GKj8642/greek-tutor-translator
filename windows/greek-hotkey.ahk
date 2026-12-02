@@ -7,6 +7,7 @@
 
 APP_URL := "https://gkj8642.github.io/greek-tutor-translator/"
 BROWSER := "chrome.exe"          ; or "msedge.exe"
+PROFILE := "Default"             ; Chrome profile folder: see chrome://version -> "Profile Path" (last part, e.g. "Profile 1")
 WIN_TITLE := "Greek Tutor"       ; must match <title> of the app
 TRANSLATE_KEY := "^!g"                ; ^=Ctrl !=Alt +=Shift #=Win  e.g. "^!y" = Ctrl+Alt+Y
 
@@ -35,7 +36,7 @@ GreekTranslate(*) {
         url := APP_URL
         if (text != "")
             url .= "?q=" UriEncode(text)
-        Run BROWSER ' --app="' url '"'
+        Run BROWSER ' --profile-directory="' PROFILE '" --app="' url '"'
     }
     A_Clipboard := saved
 }
