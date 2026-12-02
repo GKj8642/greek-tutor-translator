@@ -1,4 +1,4 @@
-import Anthropic from "https://esm.sh/@anthropic-ai/sdk@1.16.0";
+import Anthropic from "./vendor/anthropic-sdk.js";
 
 // ---------- settings ----------
 const LS = {
@@ -318,3 +318,5 @@ $("btnClearHistory").addEventListener("click", () => {
 })();
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+
+window.__gtLoaded = true;

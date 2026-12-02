@@ -92,6 +92,18 @@
     </form>
   </dialog>
 
+  <div id="bootErr" class="err hidden" style="padding:10px" dir="auto"></div>
+  <script>
+    // Show load/runtime errors on screen (no devtools on the phone).
+    function gtShowErr(msg) {
+      var d = document.getElementById("bootErr");
+      d.classList.remove("hidden");
+      d.textContent += "שגיאה: " + msg + "\n";
+    }
+    window.addEventListener("error", function (e) { gtShowErr((e.message || e.type) + (e.filename ? " @ " + e.filename : "")); }, true);
+    window.addEventListener("unhandledrejection", function (e) { gtShowErr(String(e.reason && e.reason.message || e.reason)); });
+    setTimeout(function () { if (!window.__gtLoaded) gtShowErr("קוד האפליקציה לא נטען. רענן (Ctrl+F5) ונסה שוב."); }, 6000);
+  </script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
