@@ -397,5 +397,7 @@ $("btnClearHistory").addEventListener("click", () => {
 })();
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+// Ask the browser not to evict our storage (key, settings, history).
+navigator.storage?.persist?.();
 
 window.__gtLoaded = true;
