@@ -1,16 +1,19 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+#UseHook true          ; keyboard hook: wins over hotkeys registered by other apps (e.g. Google Drive)
 ; Greek Tutor - global hotkey for Windows
-; Select text anywhere, press Ctrl+Alt+G -> the translator window opens/activates and translates it.
-; Ctrl+Alt+G with nothing selected -> just opens/activates the translator window.
+; Select text anywhere, press the hotkey (default Ctrl+Alt+G) -> the translator window opens/activates and translates it.
+; Hotkey with nothing selected -> just opens/activates the translator window.
 
 APP_URL := "https://gkj8642.github.io/greek-tutor-translator/"
 BROWSER := "chrome.exe"          ; or "msedge.exe"
 WIN_TITLE := "Greek Tutor"       ; must match <title> of the app
+HOTKEY := "^!g"                  ; ^=Ctrl !=Alt +=Shift #=Win  e.g. "^!y" = Ctrl+Alt+Y
 
 SetTitleMatchMode 2
+Hotkey "$" HOTKEY, GreekTranslate   ; "$" forces the keyboard hook
 
-^!g:: {
+GreekTranslate(*) {
     saved := ClipboardAll()
     A_Clipboard := ""
     Send "^c"
