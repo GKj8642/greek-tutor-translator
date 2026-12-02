@@ -8,10 +8,10 @@
 APP_URL := "https://gkj8642.github.io/greek-tutor-translator/"
 BROWSER := "chrome.exe"          ; or "msedge.exe"
 WIN_TITLE := "Greek Tutor"       ; must match <title> of the app
-HOTKEY := "^!g"                  ; ^=Ctrl !=Alt +=Shift #=Win  e.g. "^!y" = Ctrl+Alt+Y
+TRANSLATE_KEY := "^!g"                ; ^=Ctrl !=Alt +=Shift #=Win  e.g. "^!y" = Ctrl+Alt+Y
 
 SetTitleMatchMode 2
-Hotkey "$" HOTKEY, GreekTranslate   ; "$" forces the keyboard hook
+Hotkey "$" TRANSLATE_KEY, GreekTranslate   ; "$" forces the keyboard hook
 
 GreekTranslate(*) {
     saved := ClipboardAll()
