@@ -64,7 +64,7 @@ function streamRequest(messages, effort) {
   const c = getClient();
   const params = {
     model: settings.model,
-    max_tokens: 2000,
+    max_tokens: 8000,
     system: systemPrompt(),
     messages,
     output_config: { effort },
@@ -90,6 +90,7 @@ async function run(userText, container, effort) {
     }
     const final = await stream.finalMessage();
     if (final.stop_reason === "refusal") text += "\n(הבקשה נדחתה ע\"י המודל)";
+    if (final.stop_reason === "max_tokens") text += "\n(התרגום נקטע — הטקסט ארוך מדי. פצל אותו לחלקים.)";
     render(container, text);
     conversation.push({ role: "assistant", content: text || "(empty)" });
     return text;
