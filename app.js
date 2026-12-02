@@ -1,0 +1,320 @@
+import Anthropic from "https://esm.sh/@anthropic-ai/sdk@1.16.0";
+
+// ---------- settings ----------
+const LS = {
+  get: (k, d) => { const v = localStorage.getItem("gt." + k); return v === null ? d : JSON.parse(v); },
+  set: (k, v) => localStorage.setItem("gt." + k, JSON.stringify(v)),
+};
+const settings = {
+  apiKey: LS.get("apiKey", ""),
+  model: LS.get("model", "claude-haiku-5-5"),
+  gender: LS.get("gender", "male"),
+  voice: LS.get("voice", ""),
+  rate: LS.get("rate", 0.85),
+  autoSpeak: LS.get("autoSpeak", false),
+};
+const saveSettings = () => Object.entries(settings).forEach(([k, v]) => LS.set(k, v));
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  input: $("input"), mode: $("mode"), go: $("btnGo"), paste: $("btnPaste"),
+  output: $("output"), chatBox: $("chatBox"), followup: $("followup"), ask: $("btnAsk"),
+};
+
+// ---------- prompt ----------
+function systemPrompt() {
+  const g = settings.gender === "female" ? "female" : "male";
+  return `You are a terse translation engine for a native Hebrew speaker (${g}) who is learning Modern Greek.
+Languages: Hebrew, Modern Greek, English.
+
+TRANSLATION REQUESTS (the first user message of a conversation, starting with "TRANSLATE"):
+Detect the source language (unless a direction is given) and translate into the other two languages (or only into the requested target, but ALWAYS include the Greek with transliteration when Greek is involved).
+Output ONLY these prefixed lines, each on its own line, no markdown, no preamble:
+EL: <Modern Greek>
+TR: <Latin transliteration of the Greek, stressed vowel marked with an acute accent>
+EN: <English>
+HE: <Hebrew>
+NOTE: <optional; ONE short line in Hebrew: gender, register, ambiguity, or one key grammar point>
+Rules:
+- Omit the line of the source language, except: if the source is Greek, still give TR for it.
+- Single words: give the main sense (up to 3 senses separated by " / "). Greek nouns WITH article (ο/η/το); Greek verbs in 1st person singular present; Hebrew verbs in infinitive or past 3rd m.sg. as natural.
+- Gender: Hebrew and Greek both mark gender. Preserve the gender of the source. When the source is English or otherwise ambiguous, choose from context; if context does not decide, use the speaker's gender (${g}) for first person and masculine for others, and mention the alternative form in NOTE.
+- Translate meaning in context, idiomatically, not word by word. If the text is an idiom, give the equivalent idiom and note the literal meaning in NOTE.
+- Use NOTE only when it adds something useful. Never add explanations outside NOTE.
+
+FOLLOW-UP MESSAGES (any later user message): the learner asks about the translation above. Answer in Hebrew, briefly (at most 4 short lines), no headings, no filler. When you give new or corrected Greek, put it on its own line as "EL: ..." followed by "TR: ...", so it can be played aloud.`;
+}
+
+// ---------- Claude ----------
+let client = null;
+function getClient() {
+  if (!settings.apiKey) { openSettings(); throw new Error("חסר מפתח API — הזן אותו בהגדרות."); }
+  if (!client || client.apiKey !== settings.apiKey) {
+    // Personal app, key stays in this browser only.
+    client = new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true });
+  }
+  return client;
+}
+
+let conversation = [];       // messages of the current translation thread
+let currentStream = null;
+
+function streamRequest(messages, effort) {
+  const c = getClient();
+  const params = {
+    model: settings.model,
+    max_tokens: 2000,
+    system: systemPrompt(),
+    messages,
+    output_config: { effort },
+  };
+  if (settings.model === "claude-haiku-5-5") return c.messages.stream(params);
+  // Larger models: enable server-side refusal fallback.
+  return c.beta.messages.stream({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
+}
+
+async function run(userText, container, effort) {
+  if (currentStream) { try { currentStream.abort(); } catch {} }
+  conversation.push({ role: "user", content: userText });
+  container.classList.add("busy");
+  let text = "";
+  try {
+    const stream = streamRequest(conversation, effort);
+    currentStream = stream;
+    for await (const ev of stream) {
+      if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") {
+        text += ev.delta.text;
+        render(container, text);
+      }
+    }
+    const final = await stream.finalMessage();
+    if (final.stop_reason === "refusal") text += "\n(הבקשה נדחתה ע\"י המודל)";
+    render(container, text);
+    conversation.push({ role: "assistant", content: text || "(empty)" });
+    return text;
+  } catch (e) {
+    conversation.pop();
+    if (e?.name === "APIUserAbortError") return "";
+    container.insertAdjacentHTML("beforeend", `<div class="err">${escapeHtml(errorText(e))}</div>`);
+    return "";
+  } finally {
+    container.classList.remove("busy");
+    currentStream = null;
+  }
+}
+
+function errorText(e) {
+  if (e instanceof Anthropic.AuthenticationError) return "מפתח API שגוי (401). בדוק בהגדרות.";
+  if (e instanceof Anthropic.PermissionDeniedError) return "אין הרשאה למפתח הזה (403).";
+  if (e instanceof Anthropic.RateLimitError) return "יותר מדי בקשות (429). נסה שוב בעוד רגע.";
+  if (e instanceof Anthropic.BadRequestError) return "בקשה שגויה: " + e.message + " (ייתכן שאין יתרה בחשבון)";
+  if (e instanceof Anthropic.APIConnectionError) return "אין חיבור לרשת.";
+  if (e instanceof Anthropic.APIError) return `שגיאת שרת (${e.status ?? "?"}): ${e.message}`;
+  return e?.message || String(e);
+}
+
+// ---------- rendering ----------
+const TAGS = { EL: "el", TR: "tr", EN: "en", HE: "he", NOTE: "note" };
+const LABEL = { el: "ΕΛ", tr: "Aa", en: "EN", he: "עב", note: "💡" };
+const DIR = { el: "ltr", tr: "ltr", en: "ltr", he: "rtl", note: "rtl" };
+
+function render(container, text) {
+  container.innerHTML = "";
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = line.match(/^(EL|TR|EN|HE|NOTE)\s*:\s*(.*)$/);
+    const kind = m ? TAGS[m[1]] : "plain";
+    const body = m ? m[2] : line;
+    const div = document.createElement("div");
+    div.className = "line " + kind;
+    if (DIR[kind]) div.dir = DIR[kind];
+    if (kind !== "plain") {
+      const tag = document.createElement("span");
+      tag.className = "tag"; tag.textContent = LABEL[kind];
+      div.append(tag);
+    }
+    const t = document.createElement("span");
+    t.className = "txt"; t.textContent = body;
+    t.dir = DIR[kind] || "auto";
+    div.append(t);
+    if (kind === "el") div.append(button("🔊", "השמע", () => speak(body)));
+    if (["el", "en", "he"].includes(kind)) div.append(button("⧉", "העתק", () => navigator.clipboard.writeText(body)));
+    container.append(div);
+  }
+}
+
+function button(label, title, onClick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = label; b.title = title;
+  b.addEventListener("click", onClick);
+  return b;
+}
+const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- actions ----------
+async function translate(text) {
+  text = (text || "").trim();
+  if (!text) return;
+  els.input.value = text;
+  conversation = [];
+  els.output.innerHTML = "";
+  els.chatBox.classList.add("hidden");
+  const box = document.createElement("div");
+  els.output.append(box);
+  const dir = els.mode.value === "auto" ? "" : ` [direction: ${els.mode.value.replace(">", " -> ")}]`;
+  const out = await run(`TRANSLATE${dir}:\n${text}`, box, "low");
+  if (!out) return;
+  els.chatBox.classList.remove("hidden");
+  addHistory(text, out);
+  if (settings.autoSpeak) {
+    const el = out.match(/^EL\s*:\s*(.+)$/m);
+    if (el) speak(el[1]);
+  }
+}
+
+async function ask() {
+  const q = els.followup.value.trim();
+  if (!q || !conversation.length) return;
+  els.followup.value = "";
+  const qa = document.createElement("div");
+  qa.className = "qa";
+  qa.innerHTML = `<div class="q" dir="auto"></div><div class="a"></div>`;
+  qa.querySelector(".q").textContent = "❓ " + q;
+  els.output.append(qa);
+  await run(q, qa.querySelector(".a"), "medium");
+  qa.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+els.go.addEventListener("click", () => translate(els.input.value));
+els.ask.addEventListener("click", ask);
+els.input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); translate(els.input.value); }
+});
+els.followup.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); ask(); }
+});
+els.paste.addEventListener("click", async () => {
+  try { translate(await navigator.clipboard.readText()); }
+  catch { els.input.focus(); alert("אין הרשאת קריאה מהלוח — הדבק ידנית (Ctrl+V)."); }
+});
+// Esc: clear and focus input (also used by the Windows hotkey script).
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+    els.input.value = ""; els.input.focus();
+  }
+});
+els.mode.value = LS.get("mode", "auto");
+els.mode.addEventListener("change", () => LS.set("mode", els.mode.value));
+
+// ---------- speech ----------
+function greekVoices() {
+  return speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith("el"));
+}
+function speak(text) {
+  if (!("speechSynthesis" in window)) return alert("הדפדפן לא תומך בהקראה.");
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "el-GR";
+  u.rate = settings.rate;
+  const v = greekVoices().find((x) => x.name === settings.voice) || greekVoices()[0];
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+function fillVoices() {
+  const sel = $("setVoice");
+  const vs = greekVoices();
+  sel.innerHTML = vs.length ? "" : `<option value="">(לא נמצא קול יווני)</option>`;
+  for (const v of vs) {
+    const o = document.createElement("option");
+    o.value = v.name; o.textContent = `${v.name}${v.localService ? "" : " (online)"}`;
+    sel.append(o);
+  }
+  if (settings.voice) sel.value = settings.voice;
+  const warn = $("voiceWarn");
+  warn.classList.toggle("hidden", vs.length > 0);
+  warn.textContent = "לא נמצא קול יווני. Windows: הגדרות ← זמן ושפה ← דיבור ← הוסף קולות ← Greek. " +
+    "אנדרואיד: הגדרות ← פלט טקסט-לדיבור ← Google ← התקן נתוני קול ← Ελληνικά. " +
+    "בדפדפן Edge יש קולות יווניים טבעיים מובנים.";
+}
+if ("speechSynthesis" in window) {
+  speechSynthesis.addEventListener?.("voiceschanged", fillVoices);
+  fillVoices();
+}
+
+// ---------- settings dialog ----------
+function openSettings() {
+  if ($("dlgSettings").open) return;
+  $("setKey").value = settings.apiKey;
+  $("setModel").value = settings.model;
+  $("setGender").value = settings.gender;
+  $("setRate").value = settings.rate;
+  $("rateVal").textContent = settings.rate;
+  $("setAutoSpeak").checked = settings.autoSpeak;
+  fillVoices();
+  $("dlgSettings").showModal();
+}
+$("setRate").addEventListener("input", (e) => ($("rateVal").textContent = e.target.value));
+$("btnTestVoice").addEventListener("click", () => {
+  settings.rate = parseFloat($("setRate").value); settings.voice = $("setVoice").value;
+  speak("Καλημέρα! Πώς είσαι σήμερα;");
+});
+$("dlgSettings").addEventListener("close", () => {
+  if ($("dlgSettings").returnValue !== "ok") return;
+  settings.apiKey = $("setKey").value.trim();
+  settings.model = $("setModel").value;
+  settings.gender = $("setGender").value;
+  settings.voice = $("setVoice").value;
+  settings.rate = parseFloat($("setRate").value);
+  settings.autoSpeak = $("setAutoSpeak").checked;
+  saveSettings();
+});
+$("btnSettings").addEventListener("click", openSettings);
+
+// ---------- history ----------
+function addHistory(input, output) {
+  const h = LS.get("history", []);
+  h.unshift({ input, output, ts: Date.now() });
+  LS.set("history", h.slice(0, 300));
+}
+$("btnHistory").addEventListener("click", () => {
+  const ul = $("historyList");
+  ul.innerHTML = "";
+  for (const item of LS.get("history", [])) {
+    const li = document.createElement("li");
+    const el = item.output.match(/^EL\s*:\s*(.+)$/m);
+    li.innerHTML = `<div dir="auto"></div><small dir="auto"></small>`;
+    li.firstChild.textContent = item.input;
+    li.lastChild.textContent = el ? el[1] : "";
+    li.addEventListener("click", () => {
+      $("dlgHistory").close();
+      els.input.value = item.input;
+      conversation = [{ role: "user", content: "TRANSLATE:\n" + item.input }, { role: "assistant", content: item.output }];
+      els.output.innerHTML = "";
+      const box = document.createElement("div");
+      els.output.append(box);
+      render(box, item.output);
+      els.chatBox.classList.remove("hidden");
+    });
+    ul.append(li);
+  }
+  $("dlgHistory").showModal();
+});
+$("btnClearHistory").addEventListener("click", () => {
+  if (confirm("למחוק את כל ההיסטוריה?")) { LS.set("history", []); $("historyList").innerHTML = ""; }
+});
+
+// ---------- incoming text: hotkey (?q=) or Android share (?text= / ?title=) ----------
+(function handleIncoming() {
+  const p = new URLSearchParams(location.search);
+  const incoming = p.get("q") || p.get("text") || p.get("title") || "";
+  if (incoming) {
+    history.replaceState(null, "", location.pathname);
+    translate(incoming);
+  } else {
+    els.input.focus();
+  }
+  if (!settings.apiKey) openSettings();
+})();
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
