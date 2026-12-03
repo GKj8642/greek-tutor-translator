@@ -1,15 +1,19 @@
 #Requires AutoHotkey v2.0
 #SingleInstance Force
-#UseHook true          ; keyboard hook: wins over hotkeys registered by other apps (e.g. Google Drive)
+#UseHook true
 ; Greek Tutor - global hotkey for Windows
-; Select text anywhere, press the hotkey (default Ctrl+Alt+G) -> the translator window opens/activates and translates it.
+; Select text anywhere, press the hotkey -> the translator window opens/activates and translates it.
 ; Hotkey with nothing selected -> just opens/activates the translator window.
 
 APP_URL := "https://gkj8642.github.io/greek-tutor-translator/"
-BROWSER := "chrome.exe"          ; or "msedge.exe", or full path e.g. "C:\Users\<you>\AppData\Local\Vivaldi\Application\vivaldi.exe"
-PROFILE := "Default"             ; Chrome profile folder: see chrome://version -> "Profile Path" (last part, e.g. "Profile 1")
+BROWSER := EnvGet("LOCALAPPDATA") "\Vivaldi\Application\vivaldi.exe"   ; or full path to chrome.exe / brave.exe / msedge.exe
+PROFILE := "Default"             ; browser profile folder (see vivaldi://about -> Profile Path, last part)
 WIN_TITLE := "Greek Tutor"       ; must match <title> of the app
-TRANSLATE_KEY := "^!g"                ; ^=Ctrl !=Alt +=Shift #=Win  e.g. "^!y" = Ctrl+Alt+Y
+TRANSLATE_KEY := "^!x"           ; ^=Ctrl !=Alt +=Shift #=Win
+WIN_W := 650                     ; width in pixels
+WIN_H := 720                     ; height in pixels
+WIN_X := A_ScreenWidth - WIN_W - 130   ; distance from left (here: near the right edge)
+WIN_Y := 130                     ; distance from top
 
 SetTitleMatchMode 2
 Hotkey "$" TRANSLATE_KEY, GreekTranslate   ; "$" forces the keyboard hook
@@ -36,7 +40,11 @@ GreekTranslate(*) {
         url := APP_URL
         if (text != "")
             url .= "?q=" UriEncode(text)
-        Run BROWSER ' --profile-directory="' PROFILE '" --app="' url '"'
+        Run '"' BROWSER '" --profile-directory="' PROFILE '" --app="' url '"'
+        if WinWait(WIN_TITLE, , 5) {
+            WinRestore
+            WinMove WIN_X, WIN_Y, WIN_W, WIN_H
+        }
     }
     A_Clipboard := saved
 }

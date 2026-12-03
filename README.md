@@ -8,7 +8,7 @@
 - שאלות המשך על התרגום, עם תשובות קצרות בעברית.
 - היסטוריה מקומית.
 - **אנדרואיד:** מסמנים טקסט ← "שתף" ← Greek Tutor.
-- **Windows:** מסמנים טקסט ← Ctrl+Alt+G. דרוש AutoHotkey, ראו `windows/greek-hotkey.ahk`.
+- **Windows:** מסמנים טקסט ← Ctrl+Alt+X. דרוש AutoHotkey, ראו `windows/greek-hotkey.ahk`.
 
 ## התקנה
 
