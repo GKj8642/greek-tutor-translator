@@ -62,3 +62,12 @@ dialog label.chk input { width: auto; }
 #historyList li small { color: var(--muted); display: block; }
 .thumb { display: block; max-width: 100%; max-height: 160px; border-radius: 8px; margin-bottom: 8px; }
 body.drag main { outline: 3px dashed var(--blue); outline-offset: -6px; }
+.input-box { position: relative; }
+.input-box textarea { padding-left: 34px; }
+.clear {
+  position: absolute; top: 6px; left: 6px; z-index: 1;
+  width: 26px; height: 26px; padding: 0; border-radius: 50%;
+  font-size: 14px; line-height: 1; color: var(--muted);
+}
+@media (pointer: fine) { .touch-only { display: none; } }
+@media (max-width: 520px) { .wide-only { display: none; } .row select { min-width: 0; } }

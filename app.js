@@ -171,6 +171,7 @@ async function translateImage(file) {
   if (!file || !file.type.startsWith("image/")) return;
   conversation = [];
   els.input.value = "";
+  syncClear();
   els.output.innerHTML = "";
   els.chatBox.classList.add("hidden");
   let img;
@@ -199,6 +200,7 @@ async function translate(text) {
   text = (text || "").trim();
   if (!text) return;
   els.input.value = text;
+  syncClear();
   conversation = [];
   els.output.innerHTML = "";
   els.chatBox.classList.add("hidden");
@@ -241,12 +243,19 @@ els.paste.addEventListener("click", async () => {
   catch { els.input.focus(); alert("אין הרשאת קריאה מהלוח — הדבק ידנית (Ctrl+V)."); }
 });
 // Camera / file picker
-$("btnCam").addEventListener("click", () => $("fileInput").click());
-$("fileInput").addEventListener("change", (e) => {
-  const f = e.target.files?.[0];
-  e.target.value = "";
-  if (f) translateImage(f);
-});
+$("btnCam").addEventListener("click", () => $("camInput").click());
+$("btnGallery").addEventListener("click", () => $("fileInput").click());
+for (const id of ["fileInput", "camInput"]) {
+  $(id).addEventListener("change", (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (f) translateImage(f);
+  });
+}
+// Clear (✕) button inside the input box
+const syncClear = () => $("btnClear").classList.toggle("hidden", !els.input.value);
+els.input.addEventListener("input", syncClear);
+$("btnClear").addEventListener("click", () => { els.input.value = ""; syncClear(); els.input.focus(); });
 // Paste: image anywhere -> translate image; text outside the input box -> translate text.
 document.addEventListener("paste", (e) => {
   const dt = e.clipboardData;
@@ -272,7 +281,7 @@ document.addEventListener("drop", (e) => {
 // Esc: clear and focus input (also used by the Windows hotkey script).
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
-    els.input.value = ""; els.input.focus();
+    els.input.value = ""; syncClear(); els.input.focus();
   }
 });
 els.mode.value = LS.get("mode", "auto");
@@ -360,6 +369,7 @@ $("btnHistory").addEventListener("click", () => {
     li.addEventListener("click", () => {
       $("dlgHistory").close();
       els.input.value = item.input;
+      syncClear();
       conversation = [{ role: "user", content: "TRANSLATE:\n" + item.input }, { role: "assistant", content: item.output }];
       els.output.innerHTML = "";
       const box = document.createElement("div");
