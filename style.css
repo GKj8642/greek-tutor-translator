@@ -47,7 +47,12 @@ button.primary { background: var(--blue); color: #fff; border-color: var(--blue)
 .qa { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 8px; }
 .qa .q { color: var(--muted); font-size: 14px; margin-bottom: 4px; }
 .err { color: #c62828; }
-.busy::after { content: " ⏳"; }
+.busy::after {
+  content: "⏳ חושב…"; display: block; margin: 6px 0; padding: 8px 12px;
+  border-radius: 8px; background: var(--blue); color: #fff; font-weight: 600;
+  width: fit-content; animation: gt-pulse 1s ease-in-out infinite;
+}
+@keyframes gt-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .chat-box { margin-top: 6px; }
 .hidden { display: none !important; }
 dialog { border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--fg); width: min(94vw, 480px); }
