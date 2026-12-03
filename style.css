@@ -76,3 +76,4 @@ body.drag main { outline: 3px dashed var(--blue); outline-offset: -6px; }
 }
 @media (pointer: fine) { .touch-only { display: none; } }
 @media (max-width: 520px) { .wide-only { display: none; } .row select { min-width: 0; } }
+.ltr-run { unicode-bidi: isolate; }

@@ -121,6 +121,23 @@ const TAGS = { EL: "el", TR: "tr", EN: "en", HE: "he", NOTE: "note" };
 const LABEL = { el: "ΕΛ", tr: "Aa", en: "EN", he: "עב", note: "💡" };
 const DIR = { el: "ltr", tr: "ltr", en: "ltr", he: "rtl", note: "rtl" };
 
+// Any Hebrew letter in a free-text line -> right-to-left (mixed Hebrew/Greek lines).
+const HEB = /[\u0590-\u05FF]/;
+
+// In RTL lines, wrap each Greek/Latin run in an LTR span so word order inside it stays intact.
+const LTR_RUN = /[A-Za-z\u0370-\u03FF\u1F00-\u1FFF](?:[A-Za-z0-9\u0370-\u03FF\u1F00-\u1FFF\s'’.,;·-]*[A-Za-z0-9\u0370-\u03FF\u1F00-\u1FFF])?/g;
+function fillMixed(el, text) {
+  let last = 0;
+  for (const m of text.matchAll(LTR_RUN)) {
+    if (m.index > last) el.append(text.slice(last, m.index));
+    const sp = document.createElement("span");
+    sp.dir = "ltr"; sp.className = "ltr-run"; sp.textContent = m[0];
+    el.append(sp);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) el.append(text.slice(last));
+}
+
 function render(container, text) {
   container.innerHTML = "";
   for (const raw of text.split("\n")) {
@@ -131,15 +148,17 @@ function render(container, text) {
     const body = m ? m[2] : line;
     const div = document.createElement("div");
     div.className = "line " + kind;
-    if (DIR[kind]) div.dir = DIR[kind];
+    const d = DIR[kind] || (HEB.test(body) ? "rtl" : "auto");
+    div.dir = d;
     if (kind !== "plain") {
       const tag = document.createElement("span");
       tag.className = "tag"; tag.textContent = LABEL[kind];
       div.append(tag);
     }
     const t = document.createElement("span");
-    t.className = "txt"; t.textContent = body;
-    t.dir = DIR[kind] || "auto";
+    t.className = "txt";
+    if (d === "rtl") fillMixed(t, body); else t.textContent = body;
+    t.dir = d;
     div.append(t);
     if (kind === "el") div.append(button("🔊", "השמע", () => speak(body)));
     if (["el", "en", "he"].includes(kind)) div.append(button("⧉", "העתק", () => navigator.clipboard.writeText(body)));
@@ -224,7 +243,7 @@ async function ask() {
   els.followup.value = "";
   const qa = document.createElement("div");
   qa.className = "qa";
-  qa.innerHTML = `<div class="q" dir="auto"></div><div class="a"></div>`;
+  qa.innerHTML = `<div class="q" dir="${HEB.test(q) ? "rtl" : "auto"}"></div><div class="a"></div>`;
   qa.querySelector(".q").textContent = "❓ " + q;
   els.output.append(qa);
   await run(`FOLLOW-UP (about the conversation above, not a new text to translate):\n${q}`, qa.querySelector(".a"), "medium");
