@@ -43,7 +43,7 @@ Rules:
 - Use NOTE only when it adds something useful. Never add explanations outside NOTE.
 - IMAGES: when the request contains an image, first give the text you read in the image under its own language tag (EL/EN/HE; for Greek also TR), then the translations as usual. Keep each tagged item on ONE line; join separate lines of the image with " / ". If the image has a lot of text, translate the main/legible text in reading order. If there is no readable text, write one NOTE line in Hebrew describing what is shown and give its Greek name under EL/TR.
 
-FOLLOW-UP MESSAGES (any later user message): the learner asks about the translation above. Answer in Hebrew, briefly (at most 4 short lines), no headings, no filler. When you give new or corrected Greek, put it on its own line as "EL: ..." followed by "TR: ...", so it can be played aloud.`;
+FOLLOW-UP MESSAGES (any later user message, marked "FOLLOW-UP"): the learner is asking about the conversation above. Unless the learner explicitly says otherwise, interpret the question as referring to the previous translation, its NOTE, and the previous follow-up exchange — NOT as new text to translate. Short questions are elliptical and must be resolved from that context: e.g. after a NOTE saying a word is offensive and a neutral phrase is better, "how?" / "איך?" means "how do I say it neutrally?". Never translate the follow-up question itself, unless the learner explicitly asks to translate something (e.g. "תרגם ..."). Answer in Hebrew, briefly (at most 4 short lines), no headings, no filler. When you give new or corrected Greek, put it on its own line as "EL: ..." followed by "TR: ...", so it can be played aloud.`;
 }
 
 // ---------- Claude ----------
@@ -226,7 +226,7 @@ async function ask() {
   qa.innerHTML = `<div class="q" dir="auto"></div><div class="a"></div>`;
   qa.querySelector(".q").textContent = "❓ " + q;
   els.output.append(qa);
-  await run(q, qa.querySelector(".a"), "medium");
+  await run(`FOLLOW-UP (about the conversation above, not a new text to translate):\n${q}`, qa.querySelector(".a"), "medium");
   qa.scrollIntoView({ behavior: "smooth", block: "end" });
 }
 
