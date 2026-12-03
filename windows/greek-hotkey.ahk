@@ -6,7 +6,7 @@
 ; Hotkey with nothing selected -> just opens/activates the translator window.
 
 APP_URL := "https://gkj8642.github.io/greek-tutor-translator/"
-BROWSER := "chrome.exe"          ; or "msedge.exe"
+BROWSER := "chrome.exe"          ; or "msedge.exe", or full path e.g. "C:\Users\<you>\AppData\Local\Vivaldi\Application\vivaldi.exe"
 PROFILE := "Default"             ; Chrome profile folder: see chrome://version -> "Profile Path" (last part, e.g. "Profile 1")
 WIN_TITLE := "Greek Tutor"       ; must match <title> of the app
 TRANSLATE_KEY := "^!g"                ; ^=Ctrl !=Alt +=Shift #=Win  e.g. "^!y" = Ctrl+Alt+Y
