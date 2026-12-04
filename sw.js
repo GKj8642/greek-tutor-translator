@@ -1,6 +1,6 @@
 // Minimal service worker: makes the app installable and loads the shell fast.
 // Network-first for app files (so updates arrive immediately), cache as fallback.
-const CACHE = "gt-v6";
+const CACHE = "gt-v7";
 const SHELL = ["./", "./index.html", "./style.css", "./app.js", "./vendor/anthropic-sdk.js", "./manifest.webmanifest",
                "./icons/icon-192.png", "./icons/icon-512.png"];
 

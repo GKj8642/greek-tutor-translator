@@ -43,7 +43,7 @@
 
     <section id="chatBox" class="chat-box hidden">
       <div class="row">
-        <input id="followup" type="text" dir="auto" placeholder="שאלת המשך על התרגום… (למשל: למה הזמן הזה? גרסה פחות רשמית?)">
+        <input id="followup" type="text" dir="rtl" placeholder="שאלת המשך…">
         <button id="btnAsk">שאל</button>
       </div>
     </section>
@@ -54,6 +54,7 @@
 
   <dialog id="dlgSettings">
     <form method="dialog">
+      <button type="button" data-close="cancel" class="dlg-x" title="סגור בלי לשמור" aria-label="סגור">✕</button>
       <h2>הגדרות</h2>
       <label>מפתח API של Anthropic
         <input id="setKey" type="password" dir="ltr" placeholder="sk-ant-..." autocomplete="off">
@@ -90,6 +91,7 @@
 
   <dialog id="dlgHistory">
     <form method="dialog">
+      <button type="button" data-close="close" class="dlg-x" title="סגור" aria-label="סגור">✕</button>
       <h2>היסטוריה</h2>
       <ul id="historyList"></ul>
       <div class="row end">

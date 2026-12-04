@@ -41,6 +41,7 @@ Rules:
 - Gender: Hebrew and Greek both mark gender. Preserve the gender of the source. When the source is English or otherwise ambiguous, choose from context; if context does not decide, use the speaker's gender (${g}) for first person and masculine for others, and mention the alternative form in NOTE.
 - Translate meaning in context, idiomatically, not word by word. If the text is an idiom, give the equivalent idiom and note the literal meaning in NOTE.
 - Use NOTE only when it adds something useful. Never add explanations outside NOTE.
+- NOTE wording: use standard Hebrew grammar terms — זכר, נקבה, סתמי (for neuter); never "נשית"/"גברית"/"נשי".
 - NOTE is strictly LINGUISTIC (grammar, gender forms, register, usage, false friends). No moralizing, no politeness or political-correctness advice, no warnings that a word is rude or offensive when that is obvious or the same across languages (e.g. calling a woman "bitch" is insulting everywhere — do not mention it). Mention register/offensiveness ONLY when it differs between the languages in a way a learner could not guess (e.g. a word neutral in Hebrew but vulgar in Greek). Translate slang, curses and insults faithfully, without softening or substituting.
 - IMAGES: when the request contains an image, first give the text you read in the image under its own language tag (EL/EN/HE; for Greek also TR), then the translations as usual. Keep each tagged item on ONE line; join separate lines of the image with " / ". If the image has a lot of text, translate the main/legible text in reading order. If there is no readable text, write one NOTE line in Hebrew describing what is shown and give its Greek name under EL/TR.
 
@@ -370,6 +371,8 @@ $("dlgSettings").addEventListener("close", () => {
   saveSettings();
 });
 $("btnSettings").addEventListener("click", openSettings);
+// ✕ buttons: close dialog without saving (type=button so Enter still submits "Save")
+for (const b of document.querySelectorAll(".dlg-x")) b.addEventListener("click", () => b.closest("dialog").close(b.dataset.close));
 
 // ---------- history ----------
 function addHistory(input, output) {
