@@ -191,6 +191,7 @@ async function imageToBase64(file) {
 async function translateImage(file) {
   if (!file || !file.type.startsWith("image/")) return;
   conversation = [];
+  currentHistoryTs = null;
   els.input.value = "";
   syncClear();
   els.output.innerHTML = "";
@@ -223,6 +224,7 @@ async function translate(text) {
   els.input.value = text;
   syncClear();
   conversation = [];
+  currentHistoryTs = null;
   els.output.innerHTML = "";
   els.chatBox.classList.add("hidden");
   const box = document.createElement("div");
@@ -247,8 +249,9 @@ async function ask() {
   qa.innerHTML = `<div class="q" dir="${HEB.test(q) ? "rtl" : "auto"}"></div><div class="a"></div>`;
   qa.querySelector(".q").textContent = "❓ " + q;
   els.output.append(qa);
-  await run(`FOLLOW-UP (about the conversation above, not a new text to translate):\n${q}`, qa.querySelector(".a"), "medium");
+  const a = await run(`FOLLOW-UP (about the conversation above, not a new text to translate):\n${q}`, qa.querySelector(".a"), "medium");
   qa.scrollIntoView({ behavior: "smooth", block: "end" });
+  if (a) addFollowup(q, a);
 }
 
 els.go.addEventListener("click", () => translate(els.input.value));
@@ -375,10 +378,33 @@ $("btnSettings").addEventListener("click", openSettings);
 for (const b of document.querySelectorAll(".dlg-x")) b.addEventListener("click", () => b.closest("dialog").close(b.dataset.close));
 
 // ---------- history ----------
+let currentHistoryTs = null;   // history entry of the conversation on screen
+function saveHistory(h) {
+  // Trim on storage quota errors instead of failing.
+  for (let n = 300; n >= 20; n = Math.floor(n * 0.7)) {
+    try { LS.set("history", h.slice(0, n)); return; } catch {}
+  }
+}
 function addHistory(input, output) {
   const h = LS.get("history", []);
-  h.unshift({ input, output, ts: Date.now() });
-  LS.set("history", h.slice(0, 300));
+  currentHistoryTs = Date.now();
+  h.unshift({ input, output, ts: currentHistoryTs, followups: [] });
+  saveHistory(h);
+}
+function addFollowup(q, a) {
+  const h = LS.get("history", []);
+  const item = h.find((x) => x.ts === currentHistoryTs);
+  if (!item) return;
+  (item.followups ||= []).push({ q, a });
+  saveHistory(h);
+}
+function appendQA(q, a) {
+  const qa = document.createElement("div");
+  qa.className = "qa";
+  qa.innerHTML = `<div class="q" dir="${HEB.test(q) ? "rtl" : "auto"}"></div><div class="a"></div>`;
+  qa.querySelector(".q").textContent = "❓ " + q;
+  render(qa.querySelector(".a"), a);
+  els.output.append(qa);
 }
 $("btnHistory").addEventListener("click", () => {
   const ul = $("historyList");
@@ -388,7 +414,8 @@ $("btnHistory").addEventListener("click", () => {
     const el = item.output.match(/^EL\s*:\s*(.+)$/m);
     li.innerHTML = `<div dir="auto"></div><small dir="auto"></small>`;
     li.firstChild.textContent = item.input;
-    li.lastChild.textContent = el ? el[1] : "";
+    const nf = item.followups?.length || 0;
+    li.lastChild.textContent = (el ? el[1] : "") + (nf ? `  · 💬 ${nf}` : "");
     li.addEventListener("click", () => {
       $("dlgHistory").close();
       els.input.value = item.input;
@@ -398,6 +425,12 @@ $("btnHistory").addEventListener("click", () => {
       const box = document.createElement("div");
       els.output.append(box);
       render(box, item.output);
+      for (const f of item.followups || []) {
+        appendQA(f.q, f.a);
+        conversation.push({ role: "user", content: `FOLLOW-UP (about the conversation above, not a new text to translate):\n${f.q}` },
+                          { role: "assistant", content: f.a });
+      }
+      currentHistoryTs = item.ts;
       els.chatBox.classList.remove("hidden");
     });
     ul.append(li);
