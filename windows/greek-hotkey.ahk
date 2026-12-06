@@ -9,7 +9,7 @@ APP_URL := "https://gkj8642.github.io/greek-tutor-translator/"
 BROWSER := EnvGet("LOCALAPPDATA") "\Vivaldi\Application\vivaldi.exe"   ; or full path to chrome.exe / brave.exe / msedge.exe
 PROFILE := "Default"             ; browser profile folder (see vivaldi://about -> Profile Path, last part)
 WIN_TITLE := "Greek Tutor"       ; must match <title> of the app
-TRANSLATE_KEY := "^!x"           ; ^=Ctrl !=Alt +=Shift #=Win
+TRANSLATE_KEY := "<^<!x"         ; LEFT Ctrl + LEFT Alt + X (so AltGr+X stays free for Hebrew vowels). ^=Ctrl !=Alt +=Shift #=Win, < = left only
 WIN_W := 650                     ; width in pixels
 WIN_H := 720                     ; height in pixels
 WIN_X := A_ScreenWidth - WIN_W - 130   ; distance from left (here: near the right edge)
