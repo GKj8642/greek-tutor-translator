@@ -8,6 +8,7 @@ const LS = {
 const settings = {
   apiKey: LS.get("apiKey", ""),
   model: LS.get("model", "claude-haiku-5-5"),
+  smartModel: LS.get("smartModel", "claude-sonnet-5-5"),   // grammar notes + follow-up questions
   gender: LS.get("gender", "male"),
   voice: LS.get("voice", ""),
   rate: LS.get("rate", 0.85),
@@ -34,18 +35,28 @@ EL: <Modern Greek>
 TR: <Latin transliteration of the Greek, stressed vowel marked with an acute accent>
 EN: <English>
 HE: <Hebrew>
-NOTE: <optional; ONE short line in Hebrew: gender, register, ambiguity, or one key grammar point>
+Do NOT write NOTE lines in translation replies: a separate grammar note is added afterwards (exception: an image with no readable text, see IMAGES).
 Rules:
 - Omit the line of the source language, except: if the source is Greek, still give TR for it.
 - Single words: give the main sense (up to 3 senses separated by " / "). Greek nouns WITH article (ο/η/το); Greek verbs in 1st person singular present; Hebrew verbs in infinitive or past 3rd m.sg. as natural.
-- Gender: Hebrew and Greek both mark gender. Preserve the gender of the source. When the source is English or otherwise ambiguous, choose from context; if context does not decide, use the speaker's gender (${g}) for first person and masculine for others, and mention the alternative form in NOTE.
-- Translate meaning in context, idiomatically, not word by word. If the text is an idiom, give the equivalent idiom and note the literal meaning in NOTE.
-- Use NOTE only when it adds something useful. Never add explanations outside NOTE.
-- NOTE wording: use standard Hebrew grammar terms — זכר, נקבה, סתמי (for neuter); never "נשית"/"גברית"/"נשי".
-- NOTE is strictly LINGUISTIC (grammar, gender forms, register, usage, false friends). No moralizing, no politeness or political-correctness advice, no warnings that a word is rude or offensive when that is obvious or the same across languages (e.g. calling a woman "bitch" is insulting everywhere — do not mention it). Mention register/offensiveness ONLY when it differs between the languages in a way a learner could not guess (e.g. a word neutral in Hebrew but vulgar in Greek). Translate slang, curses and insults faithfully, without softening or substituting.
+- Gender: Hebrew and Greek both mark gender. Preserve the gender of the source. When the source is English or otherwise ambiguous, choose from context; if context does not decide, use the speaker's gender (${g}) for first person and masculine for others.
+- Translate meaning in context, idiomatically, not word by word. If the text is an idiom, give the equivalent idiom.
+- Never add explanations to a translation reply.
+- Wording of notes and answers: use standard Hebrew grammar terms — זכר, נקבה, סתמי (for neuter); never "נשית"/"גברית"/"נשי".
+- Notes and answers are strictly LINGUISTIC (grammar, gender forms, register, usage, false friends). No moralizing, no politeness or political-correctness advice, no warnings that a word is rude or offensive when that is obvious or the same across languages (e.g. calling a woman "bitch" is insulting everywhere — do not mention it). Mention register/offensiveness ONLY when it differs between the languages in a way a learner could not guess (e.g. a word neutral in Hebrew but vulgar in Greek). Translate slang, curses and insults faithfully, without softening or substituting.
 - IMAGES: when the request contains an image, first give the text you read in the image under its own language tag (EL/EN/HE; for Greek also TR), then the translations as usual. Keep each tagged item on ONE line; join separate lines of the image with " / ". If the image has a lot of text, translate the main/legible text in reading order. If there is no readable text, write one NOTE line in Hebrew describing what is shown and give its Greek name under EL/TR.
 
 FOLLOW-UP MESSAGES (any later user message, marked "FOLLOW-UP"): the learner is asking about the conversation above. Unless the learner explicitly says otherwise, interpret the question as referring to the previous translation, its NOTE, and the previous follow-up exchange — NOT as new text to translate. Short questions are elliptical and must be resolved from that context: e.g. after a NOTE saying a word is offensive and a neutral phrase is better, "how?" / "איך?" means "how do I say it neutrally?". Never translate the follow-up question itself, unless the learner explicitly asks to translate something (e.g. "תרגם ..."). Answer in Hebrew, briefly (at most 4 short lines), no headings, no filler, no moralizing or politeness advice. When you give new or corrected Greek, put it on its own line as "EL: ..." followed by "TR: ...", so it can be played aloud.`;
+}
+
+function notePrompt() {
+  const g = settings.gender === "female" ? "female" : "male";
+  return `You are an expert in Modern Greek grammar and usage, helping a native Hebrew speaker (${g}) who is learning Modern Greek.
+You get a source text and its translation (Greek, transliteration, English/Hebrew). Write ONE short, ACCURATE note in Hebrew that helps the learner: e.g. the gender (זכר/נקבה/סתמי) and case of a key word and why this form is used, article/ending forms, standard vs. colloquial forms (e.g. έναν/ένα before a consonant), verb aspect/tense, the literal meaning of an idiom, a false friend, or a register difference between the languages.
+If the translation contains an error, say so and give the correct Greek form instead.
+Accuracy matters more than having a note: never invent grammar; if nothing is clearly useful, output exactly NONE.
+Rules: Hebrew grammar terms זכר, נקבה, סתמי (never "נשית"/"גברית"). Strictly linguistic — no moralizing, no politeness or political-correctness advice, no warnings that a word is offensive when that is obvious or the same across languages.
+Output format: exactly one line "NOTE: <Hebrew text, max ~2 short sentences; Greek words may appear inside>" — or exactly NONE.`;
 }
 
 // ---------- Claude ----------
@@ -62,27 +73,27 @@ function getClient() {
 let conversation = [];       // messages of the current translation thread
 let currentStream = null;
 
-function streamRequest(messages, effort) {
+function streamRequest(messages, effort, model = settings.model, system = systemPrompt()) {
   const c = getClient();
   const params = {
-    model: settings.model,
+    model,
     max_tokens: 8000,
-    system: systemPrompt(),
+    system,
     messages,
     output_config: { effort },
   };
-  if (settings.model === "claude-haiku-5-5") return c.messages.stream(params);
+  if (model === "claude-haiku-5-5") return c.messages.stream(params);
   // Larger models: enable server-side refusal fallback.
   return c.beta.messages.stream({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" });
 }
 
-async function run(userText, container, effort) {
+async function run(userText, container, effort, model = settings.model) {
   if (currentStream) { try { currentStream.abort(); } catch {} }
   conversation.push({ role: "user", content: userText });
   container.classList.add("busy");
   let text = "";
   try {
-    const stream = streamRequest(conversation, effort);
+    const stream = streamRequest(conversation, effort, model);
     currentStream = stream;
     for await (const ev of stream) {
       if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") {
@@ -105,6 +116,30 @@ async function run(userText, container, effort) {
     container.classList.remove("busy");
     currentStream = null;
   }
+}
+
+// Grammar note from the smart model, shown under the translation and appended to the conversation.
+async function addNote(source, out, container) {
+  if (/^NOTE\s*:/m.test(out)) return;   // translation already has one (image without text)
+  container.classList.add("busy");
+  let text = "";
+  try {
+    const stream = streamRequest(
+      [{ role: "user", content: `SOURCE:\n${source}\n\nTRANSLATION:\n${out}` }],
+      "low", settings.smartModel, notePrompt());
+    currentStream = stream;
+    for await (const ev of stream) {
+      if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") text += ev.delta.text;
+    }
+  } catch { text = ""; }
+  finally { container.classList.remove("busy"); currentStream = null; }
+  const m = text.match(/^NOTE\s*:\s*(.+)$/m);
+  if (!m) return;
+  const note = "NOTE: " + m[1].trim();
+  render(container, note);
+  const last = conversation[conversation.length - 1];
+  if (last?.role === "assistant") last.content += "\n" + note;
+  updateLastHistoryOutput(last?.content);
 }
 
 function errorText(e) {
@@ -215,6 +250,9 @@ async function translateImage(file) {
     const el = out.match(/^EL\s*:\s*(.+)$/m);
     if (el) speak(el[1]);
   }
+  const noteBox = document.createElement("div");
+  els.output.append(noteBox);
+  await addNote("(text read from an image — see translation)", out, noteBox);
 }
 
 // ---------- actions ----------
@@ -238,6 +276,9 @@ async function translate(text) {
     const el = out.match(/^EL\s*:\s*(.+)$/m);
     if (el) speak(el[1]);
   }
+  const noteBox = document.createElement("div");
+  els.output.append(noteBox);
+  await addNote(text, out, noteBox);
 }
 
 async function ask() {
@@ -249,7 +290,7 @@ async function ask() {
   qa.innerHTML = `<div class="q" dir="${HEB.test(q) ? "rtl" : "auto"}"></div><div class="a"></div>`;
   qa.querySelector(".q").textContent = "❓ " + q;
   els.output.append(qa);
-  const a = await run(`FOLLOW-UP (about the conversation above, not a new text to translate):\n${q}`, qa.querySelector(".a"), "medium");
+  const a = await run(`FOLLOW-UP (about the conversation above, not a new text to translate):\n${q}`, qa.querySelector(".a"), "medium", settings.smartModel);
   qa.scrollIntoView({ behavior: "smooth", block: "end" });
   if (a) addFollowup(q, a);
 }
@@ -351,6 +392,7 @@ function openSettings() {
   if ($("dlgSettings").open) return;
   $("setKey").value = settings.apiKey;
   $("setModel").value = settings.model;
+  $("setSmartModel").value = settings.smartModel;
   $("setGender").value = settings.gender;
   $("setRate").value = settings.rate;
   $("rateVal").textContent = settings.rate;
@@ -367,6 +409,7 @@ $("dlgSettings").addEventListener("close", () => {
   if ($("dlgSettings").returnValue !== "ok") return;
   settings.apiKey = $("setKey").value.trim();
   settings.model = $("setModel").value;
+  settings.smartModel = $("setSmartModel").value;
   settings.gender = $("setGender").value;
   settings.voice = $("setVoice").value;
   settings.rate = parseFloat($("setRate").value);
@@ -390,6 +433,12 @@ function addHistory(input, output) {
   currentHistoryTs = Date.now();
   h.unshift({ input, output, ts: currentHistoryTs, followups: [] });
   saveHistory(h);
+}
+function updateLastHistoryOutput(output) {
+  if (!output) return;
+  const h = LS.get("history", []);
+  const item = h.find((x) => x.ts === currentHistoryTs);
+  if (item) { item.output = output; saveHistory(h); }
 }
 function addFollowup(q, a) {
   const h = LS.get("history", []);

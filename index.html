@@ -60,11 +60,18 @@
         <input id="setKey" type="password" dir="ltr" placeholder="sk-ant-..." autocomplete="off">
       </label>
       <p class="hint">נשמר רק במכשיר הזה (localStorage). לא נשלח לשום מקום מלבד api.anthropic.com.</p>
-      <label>מודל
+      <label>מודל לתרגום
         <select id="setModel">
           <option value="claude-haiku-5-5">Haiku 5.5 — מהיר וזול (מומלץ)</option>
           <option value="claude-sonnet-5-5">Sonnet 5.5 — מדויק יותר</option>
           <option value="claude-opus-5-5">Opus 5.5 — החזק ביותר</option>
+        </select>
+      </label>
+      <label>מודל להערות דקדוק ולשאלות המשך
+        <select id="setSmartModel">
+          <option value="claude-sonnet-5-5">Sonnet 5.5 — מדויק (מומלץ)</option>
+          <option value="claude-opus-5-5">Opus 5.5 — החזק ביותר</option>
+          <option value="claude-haiku-5-5">Haiku 5.5 — מהיר וזול</option>
         </select>
       </label>
       <label>מגדר הדובר (לניסוח עברי)
