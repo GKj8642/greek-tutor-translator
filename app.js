@@ -161,7 +161,7 @@ const DIR = { el: "ltr", tr: "ltr", en: "ltr", he: "rtl", note: "rtl" };
 const HEB = /[\u0590-\u05FF]/;
 
 // In RTL lines, wrap each Greek/Latin run in an LTR span so word order inside it stays intact.
-const LTR_RUN = /[A-Za-z\u0370-\u03FF\u1F00-\u1FFF](?:[A-Za-z0-9\u0370-\u03FF\u1F00-\u1FFF\s'’.,;·-]*[A-Za-z0-9\u0370-\u03FF\u1F00-\u1FFF])?/g;
+const LTR_RUN = /[A-Za-z\u00C0-\u024F\u0300-\u036F\u0370-\u03FF\u1F00-\u1FFF](?:[A-Za-z\u00C0-\u024F\u0300-\u036F\u0370-\u03FF\u1F00-\u1FFF0-9\s'’.,;·-]*[A-Za-z\u00C0-\u024F\u0300-\u036F\u0370-\u03FF\u1F00-\u1FFF0-9])?/g;
 function fillMixed(el, text) {
   let last = 0;
   for (const m of text.matchAll(LTR_RUN)) {
