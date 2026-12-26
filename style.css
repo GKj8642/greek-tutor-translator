@@ -79,3 +79,8 @@ body.drag main { outline: 3px dashed var(--blue); outline-offset: -6px; }
 .ltr-run { unicode-bidi: isolate; }
 dialog form { position: relative; }
 .dlg-x { position: absolute; top: -4px; left: -4px; width: 30px; height: 30px; padding: 0; border: 0; background: transparent; font-size: 18px; color: var(--muted); }
+.kbd { display: flex; gap: 2px; background: rgba(255,255,255,.15); border-radius: 8px; padding: 2px; }
+.kbd button { background: transparent; border: 0; color: #fff; padding: 3px 9px; font-size: 15px; border-radius: 6px; }
+.kbd button.on { background: #fff; color: var(--blue); font-weight: 700; }
+@media (pointer: coarse) { .touch-hide { display: none !important; } }
+.kbd-ico { color: #fff; padding: 0 6px; align-self: center; font-size: 17px; }

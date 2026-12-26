@@ -12,6 +12,9 @@
 <body>
   <header>
     <h1>Ελ ⇄ עב ⇄ En</h1>
+    <div class="kbd touch-hide" title="מקלדת: בחר שפת הקלדה (קליק נוסף = מקלדת המערכת)">
+      <span class="kbd-ico">⌨</span><button data-k="el">Ελ</button><button data-k="he">עב</button><button data-k="en">En</button>
+    </div>
     <div class="hdr-btns">
       <button id="btnHistory" title="היסטוריה">🕘</button>
       <button id="btnSettings" title="הגדרות">⚙️</button>
@@ -78,6 +81,12 @@
         <select id="setGender">
           <option value="male">זכר</option>
           <option value="female">נקבה</option>
+        </select>
+      </label>
+      <label>סגנון הערות והסברים
+        <select id="setNoteStyle">
+          <option value="plain">פשוט — בלי מונחי דקדוק</option>
+          <option value="grammar">דקדוקי — עם מונחים</option>
         </select>
       </label>
       <label>קול יווני

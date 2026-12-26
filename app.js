@@ -8,7 +8,9 @@ const LS = {
 const settings = {
   apiKey: LS.get("apiKey", ""),
   model: LS.get("model", "claude-haiku-5-5"),
-  smartModel: LS.get("smartModel", "claude-sonnet-5-5"),   // grammar notes + follow-up questions
+  smartModel: LS.get("smartModel", "claude-sonnet-5-5"),
+  noteStyle: LS.get("noteStyle", "plain"),   // plain = no grammar jargon; grammar = with terms
+  kbd: LS.get("kbd", ""),                    // in-app keyboard: "" (system) | "el" | "he" | "en"   // grammar notes + follow-up questions
   gender: LS.get("gender", "male"),
   voice: LS.get("voice", ""),
   rate: LS.get("rate", 0.85),
@@ -46,7 +48,13 @@ Rules:
 - Notes and answers are strictly LINGUISTIC (grammar, gender forms, register, usage, false friends). No moralizing, no politeness or political-correctness advice, no warnings that a word is rude or offensive when that is obvious or the same across languages (e.g. calling a woman "bitch" is insulting everywhere — do not mention it). Mention register/offensiveness ONLY when it differs between the languages in a way a learner could not guess (e.g. a word neutral in Hebrew but vulgar in Greek). Translate slang, curses and insults faithfully, without softening or substituting.
 - IMAGES: when the request contains an image, first give the text you read in the image under its own language tag (EL/EN/HE; for Greek also TR), then the translations as usual. Keep each tagged item on ONE line; join separate lines of the image with " / ". If the image has a lot of text, translate the main/legible text in reading order. If there is no readable text, write one NOTE line in Hebrew describing what is shown and give its Greek name under EL/TR.
 
-FOLLOW-UP MESSAGES (any later user message, marked "FOLLOW-UP"): the learner is asking about the conversation above. Unless the learner explicitly says otherwise, interpret the question as referring to the previous translation, its NOTE, and the previous follow-up exchange — NOT as new text to translate. Short questions are elliptical and must be resolved from that context: e.g. after a NOTE saying a word is offensive and a neutral phrase is better, "how?" / "איך?" means "how do I say it neutrally?". Never translate the follow-up question itself, unless the learner explicitly asks to translate something (e.g. "תרגם ..."). Answer in Hebrew, briefly (at most 4 short lines), no headings, no filler, no moralizing or politeness advice. When you give new or corrected Greek, put it on its own line as "EL: ..." followed by "TR: ...", so it can be played aloud.`;
+FOLLOW-UP MESSAGES (any later user message, marked "FOLLOW-UP"): the learner is asking about the conversation above. Unless the learner explicitly says otherwise, interpret the question as referring to the previous translation, its NOTE, and the previous follow-up exchange — NOT as new text to translate. Short questions are elliptical and must be resolved from that context: e.g. after a NOTE saying a word is offensive and a neutral phrase is better, "how?" / "איך?" means "how do I say it neutrally?". Never translate the follow-up question itself, unless the learner explicitly asks to translate something (e.g. "תרגם ..."). ${styleRule()} Answer in Hebrew, briefly (at most 4 short lines), no headings, no filler, no moralizing or politeness advice. When you give new or corrected Greek, put it on its own line as "EL: ..." followed by "TR: ...", so it can be played aloud.`;
+}
+
+function styleRule() {
+  return settings.noteStyle === "grammar"
+    ? "Grammar terms are welcome (Hebrew terms: זכר, נקבה, סתמי, יחסת נושא/מושא, etc.)."
+    : `PLAIN LANGUAGE: the learner knows almost no grammar terminology. Avoid grammar terms (no "יחסה", "מושא", "נושא", "אספקט", "נטייה", "סמיכות" etc.). Instead explain by usage and contrast with short examples: when you say which form, and how it changes in another situation — e.g. "כשמבקשים משהו אומרים έναν καφέ; כשהקפה הוא זה שעושה משהו (ένας καφές κοστίζει...) אומרים ένας". Only זכר/נקבה/סתמי (= neither masculine nor feminine) may be used, since they are familiar. If a term is truly unavoidable, explain it in a few plain words in parentheses.`;
 }
 
 function notePrompt() {
@@ -55,7 +63,8 @@ function notePrompt() {
 You get a source text and its translation (Greek, transliteration, English/Hebrew). Write ONE short, ACCURATE note in Hebrew that helps the learner: e.g. the gender (זכר/נקבה/סתמי) and case of a key word and why this form is used, article/ending forms, standard vs. colloquial forms (e.g. έναν/ένα before a consonant), verb aspect/tense, the literal meaning of an idiom, a false friend, or a register difference between the languages.
 If the translation contains an error, say so and give the correct Greek form instead.
 Accuracy matters more than having a note: never invent grammar; if nothing is clearly useful, output exactly NONE.
-Rules: Hebrew grammar terms זכר, נקבה, סתמי (never "נשית"/"גברית"). Strictly linguistic — no moralizing, no politeness or political-correctness advice, no warnings that a word is offensive when that is obvious or the same across languages.
+${styleRule()}
+Rules: never "נשית"/"גברית" (use זכר, נקבה, סתמי). Strictly linguistic — no moralizing, no politeness or political-correctness advice, no warnings that a word is offensive when that is obvious or the same across languages.
 Output format: exactly one line "NOTE: <Hebrew text, max ~2 short sentences; Greek words may appear inside>" — or exactly NONE.`;
 }
 
@@ -394,6 +403,7 @@ function openSettings() {
   $("setModel").value = settings.model;
   $("setSmartModel").value = settings.smartModel;
   $("setGender").value = settings.gender;
+  $("setNoteStyle").value = settings.noteStyle;
   $("setRate").value = settings.rate;
   $("rateVal").textContent = settings.rate;
   $("setAutoSpeak").checked = settings.autoSpeak;
@@ -411,6 +421,7 @@ $("dlgSettings").addEventListener("close", () => {
   settings.model = $("setModel").value;
   settings.smartModel = $("setSmartModel").value;
   settings.gender = $("setGender").value;
+  settings.noteStyle = $("setNoteStyle").value;
   settings.voice = $("setVoice").value;
   settings.rate = parseFloat($("setRate").value);
   settings.autoSpeak = $("setAutoSpeak").checked;
@@ -510,6 +521,63 @@ $("btnClearHistory").addEventListener("click", () => {
   }
   if (!settings.apiKey) openSettings();
 })();
+
+// ---------- in-app keyboard (desktop): type Greek/Hebrew/English regardless of the OS layout ----------
+// Maps physical keys (e.code), so it works whatever Windows layout is active.
+const KBD = {
+  el: { KeyQ: ";", KeyW: "ς", KeyE: "ε", KeyR: "ρ", KeyT: "τ", KeyY: "υ", KeyU: "θ", KeyI: "ι", KeyO: "ο", KeyP: "π",
+        KeyA: "α", KeyS: "σ", KeyD: "δ", KeyF: "φ", KeyG: "γ", KeyH: "η", KeyJ: "ξ", KeyK: "κ", KeyL: "λ",
+        KeyZ: "ζ", KeyX: "χ", KeyC: "ψ", KeyV: "ω", KeyB: "β", KeyN: "ν", KeyM: "μ" },
+  he: { KeyQ: "/", KeyW: "'", KeyE: "ק", KeyR: "ר", KeyT: "א", KeyY: "ט", KeyU: "ו", KeyI: "ן", KeyO: "ם", KeyP: "פ",
+        KeyA: "ש", KeyS: "ד", KeyD: "ג", KeyF: "כ", KeyG: "ע", KeyH: "י", KeyJ: "ח", KeyK: "ל", KeyL: "ך",
+        Semicolon: "ף", Quote: ",", KeyZ: "ז", KeyX: "ס", KeyC: "ב", KeyV: "ה", KeyB: "נ", KeyN: "מ", KeyM: "צ",
+        Comma: "ת", Period: "ץ", Slash: "." },
+  en: Object.fromEntries([..."QWERTYUIOPASDFGHJKLZXCVBNM"].map((c) => ["Key" + c, c.toLowerCase()])
+        .concat([["Semicolon", ";"], ["Quote", "'"], ["Comma", ","], ["Period", "."], ["Slash", "/"]])),
+};
+const TONOS = { α: "ά", ε: "έ", η: "ή", ι: "ί", ο: "ό", υ: "ύ", ω: "ώ", Α: "Ά", Ε: "Έ", Η: "Ή", Ι: "Ί", Ο: "Ό", Υ: "Ύ", Ω: "Ώ" };
+const DIAL = { ι: "ϊ", υ: "ϋ", Ι: "Ϊ", Υ: "Ϋ" };
+const DIAL_TONOS = { ι: "ΐ", υ: "ΰ" };
+let dead = "";   // pending Greek accent key: "tonos" | "dial" | "both"
+
+function insertText(el, t) {
+  el.setRangeText(t, el.selectionStart, el.selectionEnd, "end");
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+function kbdKeydown(e) {
+  const mode = settings.kbd;
+  if (!mode || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+  if (mode === "el") {
+    // Greek accents as on the Greek layout: ; = tonos, Shift+; = dialytika, Shift+W = both
+    if (e.code === "Semicolon") { e.preventDefault(); dead = e.shiftKey ? "dial" : "tonos"; return; }
+    if (e.code === "KeyW" && e.shiftKey) { e.preventDefault(); dead = "both"; return; }
+  }
+  const base = KBD[mode][e.code];
+  if (!base) { dead = ""; return; }
+  e.preventDefault();
+  let ch = e.shiftKey ? (mode === "he" ? (KBD.en[e.code] || base).toUpperCase() : base.toUpperCase()) : base;
+  if (mode === "el" && dead) {
+    const table = dead === "tonos" ? TONOS : dead === "dial" ? DIAL : DIAL_TONOS;
+    ch = table[ch] || ch;
+    dead = "";
+  }
+  insertText(e.target, ch);
+}
+for (const el of [els.input, els.followup]) el.addEventListener("keydown", kbdKeydown);
+
+function syncKbd() {
+  for (const b of document.querySelectorAll(".kbd button")) b.classList.toggle("on", b.dataset.k === settings.kbd);
+}
+for (const b of document.querySelectorAll(".kbd button")) {
+  b.addEventListener("click", () => {
+    settings.kbd = settings.kbd === b.dataset.k ? "" : b.dataset.k;   // click active one again = back to system layout
+    LS.set("kbd", settings.kbd); dead = "";
+    syncKbd();
+    (document.activeElement === els.followup ? els.followup : els.input).focus();
+  });
+  b.addEventListener("mousedown", (e) => e.preventDefault());   // keep focus in the text field
+}
+syncKbd();
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 // Ask the browser not to evict our storage (key, settings, history).
