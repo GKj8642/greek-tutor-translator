@@ -79,8 +79,11 @@ body.drag main { outline: 3px dashed var(--blue); outline-offset: -6px; }
 .ltr-run { unicode-bidi: isolate; }
 dialog form { position: relative; }
 .dlg-x { position: absolute; top: -4px; left: -4px; width: 30px; height: 30px; padding: 0; border: 0; background: transparent; font-size: 18px; color: var(--muted); }
-.kbd { display: flex; gap: 2px; background: rgba(255,255,255,.15); border-radius: 8px; padding: 2px; }
-.kbd button { background: transparent; border: 0; color: #fff; padding: 3px 9px; font-size: 15px; border-radius: 6px; }
-.kbd button.on { background: #fff; color: var(--blue); font-weight: 700; }
+.kbd { display: flex; gap: 1px; border: 1px solid var(--border); border-radius: 7px; padding: 1px; background: var(--bg); flex: none; }
+.kbd button { background: transparent; border: 0; color: var(--muted); padding: 1px 7px; font-size: 13px; border-radius: 5px; }
+.kbd button.on { background: var(--blue); color: #fff; font-weight: 700; }
+.kbd-in { position: absolute; bottom: 8px; left: 8px; z-index: 1; }
+@media (pointer: fine) { .input-box textarea { padding-bottom: 30px; } }
 @media (pointer: coarse) { .touch-hide { display: none !important; } }
-.kbd-ico { color: #fff; padding: 0 6px; align-self: center; font-size: 17px; }
+.ta-wrap { position: relative; }
+.ta-wrap textarea { display: block; }

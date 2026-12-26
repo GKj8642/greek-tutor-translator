@@ -12,9 +12,6 @@
 <body>
   <header>
     <h1>Ελ ⇄ עב ⇄ En</h1>
-    <div class="kbd touch-hide" title="מקלדת: בחר שפת הקלדה (קליק נוסף = מקלדת המערכת)">
-      <span class="kbd-ico">⌨</span><button data-k="el">Ελ</button><button data-k="he">עב</button><button data-k="en">En</button>
-    </div>
     <div class="hdr-btns">
       <button id="btnHistory" title="היסטוריה">🕘</button>
       <button id="btnSettings" title="הגדרות">⚙️</button>
@@ -23,8 +20,11 @@
 
   <main>
     <section class="input-box">
+      <div class="ta-wrap">
       <button id="btnClear" type="button" class="clear hidden" title="נקה" aria-label="נקה">✕</button>
       <textarea id="input" rows="3" placeholder="הקלד / הדבק טקסט… או גרור/הדבק תמונה (Enter = תרגם)" dir="auto"></textarea>
+      <div class="kbd kbd-in touch-hide" title="שפת הקלדה (קליק נוסף = מקלדת המערכת)"><button data-k="el">Ελ</button><button data-k="he">עב</button><button data-k="en">En</button></div>
+      </div>
       <div class="row">
         <select id="mode" title="כיוון תרגום">
           <option value="auto">זיהוי אוטומטי</option>
@@ -47,6 +47,7 @@
     <section id="chatBox" class="chat-box hidden">
       <div class="row">
         <input id="followup" type="text" dir="rtl" placeholder="שאלת המשך…">
+        <div class="kbd touch-hide" title="שפת הקלדה (קליק נוסף = מקלדת המערכת)"><button data-k="el">Ελ</button><button data-k="he">עב</button><button data-k="en">En</button></div>
         <button id="btnAsk">שאל</button>
       </div>
     </section>
