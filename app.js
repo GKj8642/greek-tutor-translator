@@ -535,6 +535,7 @@ const KBD = {
   en: Object.fromEntries([..."QWERTYUIOPASDFGHJKLZXCVBNM"].map((c) => ["Key" + c, c.toLowerCase()])
         .concat([["Semicolon", ";"], ["Quote", "'"], ["Comma", ","], ["Period", "."], ["Slash", "/"]])),
 };
+const SHIFT_EN = { Slash: "?", Comma: "<", Period: ">", Semicolon: ":", Quote: '"' };
 const TONOS = { α: "ά", ε: "έ", η: "ή", ι: "ί", ο: "ό", υ: "ύ", ω: "ώ", Α: "Ά", Ε: "Έ", Η: "Ή", Ι: "Ί", Ο: "Ό", Υ: "Ύ", Ω: "Ώ" };
 const DIAL = { ι: "ϊ", υ: "ϋ", Ι: "Ϊ", Υ: "Ϋ" };
 const DIAL_TONOS = { ι: "ΐ", υ: "ΰ" };
@@ -555,7 +556,11 @@ function kbdKeydown(e) {
   const base = KBD[mode][e.code];
   if (!base) { dead = ""; return; }
   e.preventDefault();
-  let ch = e.shiftKey ? (mode === "he" ? (KBD.en[e.code] || base).toUpperCase() : base.toUpperCase()) : base;
+  let ch = base;
+  if (e.shiftKey) {
+    if (mode === "el") ch = base.toUpperCase();
+    else ch = SHIFT_EN[e.code] || (KBD.en[e.code] || base).toUpperCase();   // he/en: Shift = English upper row (? : " < >)
+  }
   if (mode === "el" && dead) {
     const table = dead === "tonos" ? TONOS : dead === "dial" ? DIAL : DIAL_TONOS;
     ch = table[ch] || ch;
