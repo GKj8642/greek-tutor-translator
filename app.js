@@ -545,7 +545,16 @@ function insertText(el, t) {
   el.setRangeText(t, el.selectionStart, el.selectionEnd, "end");
   el.dispatchEvent(new Event("input", { bubbles: true }));
 }
+const KBD_HOTKEYS = { Digit1: "el", Digit2: "he", Digit3: "en", Digit0: "" };   // Alt+1/2/3, Alt+0 = system layout
+function setKbd(k) {
+  settings.kbd = k; LS.set("kbd", k); dead = "";
+  syncKbd();
+}
 function kbdKeydown(e) {
+  // Left Alt + digit switches language while typing (AltGr = Ctrl+Alt, so it is excluded).
+  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code in KBD_HOTKEYS) {
+    e.preventDefault(); setKbd(KBD_HOTKEYS[e.code]); return;
+  }
   const mode = settings.kbd;
   if (!mode || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
   if (mode === "el") {
@@ -575,9 +584,7 @@ function syncKbd() {
 }
 for (const b of document.querySelectorAll(".kbd button")) {
   b.addEventListener("click", () => {
-    settings.kbd = settings.kbd === b.dataset.k ? "" : b.dataset.k;   // click active one again = back to system layout
-    LS.set("kbd", settings.kbd); dead = "";
-    syncKbd();
+    setKbd(settings.kbd === b.dataset.k ? "" : b.dataset.k);   // click active one again = back to system layout
     (document.activeElement === els.followup ? els.followup : els.input).focus();
   });
   b.addEventListener("mousedown", (e) => e.preventDefault());   // keep focus in the text field
